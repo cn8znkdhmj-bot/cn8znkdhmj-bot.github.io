@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="上岸助手" />
+    <meta name="application-name" content="上岸助手" />
+    <meta name="description" content="轻量化移动端公职备考管理工具——倒计时、任务、错题、周报一站搞定" />
+    <meta name="theme-color" content="#1677ff" />
+    <title>上岸助手</title>
+    <style>
+      #root:empty::before {
+        content: "加载中…";
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: #1677ff;
+        font-size: 16px;
+        font-family: -apple-system, "PingFang SC", sans-serif;
+      }
+      #boot-error {
+        display: none;
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        color: #ff4d4f;
+        font-size: 14px;
+        padding: 20px;
+        font-family: -apple-system, "PingFang SC", sans-serif;
+        max-width: 320px;
+        line-height: 1.6;
+      }
+    </style>
+    <script type="module" crossorigin src="/assets/index-DxucL-2U.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-Dvl-lSXY.js">
+    <link rel="modulepreload" crossorigin href="/assets/antd-mobile-B1xwsDLv.js">
+    <link rel="modulepreload" crossorigin href="/assets/dexie-VLpEpR8K.js">
+    <link rel="modulepreload" crossorigin href="/assets/echarts-C5UBbeGS.js">
+    <link rel="stylesheet" crossorigin href="/assets/antd-mobile-C4mWCVA6.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-6-XHBjmc.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="boot-error"></div>
+    <script>
+      window.onerror = function (msg, url, line, col, err) {
+        var el = document.getElementById('boot-error');
+        if (el) {
+          el.style.display = 'block';
+          el.innerHTML = '应用加载失败：' + (err && err.message ? err.message : msg) + '<br><br>请刷新重试，或清除浏览器缓存后重新打开。';
+        }
+      };
+    </script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('SW registration failed:', err);
+          });
+        });
+      }
+    </script>
+  </body>
+</html>
