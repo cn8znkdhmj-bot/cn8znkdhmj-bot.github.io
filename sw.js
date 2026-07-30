@@ -1,126 +1,40 @@
-// Service Worker for 上岸助手 PWA
-// 策略：app shell (HTML/CSS/JS) cache-first，其他请求 network-first
+// 自毁型 Service Worker —— 仅用于清理旧版本残留的缓存与 SW。
+// 设计目的：旧版曾注册过缓存优先(cache-first)的 SW，导致手机端一直加载旧 bundle 而白屏。
+// 浏览器在检查 SW 更新时会绕过 HTTP 缓存重新拉取 /sw.js，因此本文件只要内容发生变化，
+// 手机端就会安装这个新 SW，并在 activate 阶段清空所有 Cache Storage 并注销自身，
+// 此后页面一律直接走网络加载最新资源，彻底消除过期缓存导致的白屏。
 
-const CACHE_VERSION = 'v1';
-const STATIC_CACHE = `shangan-static-${CACHE_VERSION}`;
-const RUNTIME_CACHE = `shangan-runtime-${CACHE_VERSION}`;
-
-// 预缓存的核心资源（install 时缓存）
-const PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/favicon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
-];
-
-// 需要走缓存优先的资源 pattern
-const CACHE_FIRST_PATTERNS = [
-  /\.js$/,
-  /\.css$/,
-  /\.png$/,
-  /\.svg$/,
-  /\.ico$/,
-  /\.webmanifest$/,
-];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
-      return cache.addAll(PRECACHE_URLS).catch((err) => {
-        console.warn('[SW] Precache partial failure:', err);
-      });
-    })
-  );
+self.addEventListener('install', function () {
+  // 立即激活，不等旧 SW 退出
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', function (event) {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys
-          .filter((key) => key !== STATIC_CACHE && key !== RUNTIME_CACHE)
-          .map((key) => caches.delete(key))
-      );
-    })
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
-
-  // 只处理 GET 请求
-  if (request.method !== 'GET') return;
-
-  const url = new URL(request.url);
-
-  // 同源请求才处理
-  if (url.origin !== self.location.origin) return;
-
-  // 导航请求 (HTML) — network-first，失败时回退到缓存的 index.html
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const clone = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, clone));
-          return response;
-        })
-        .catch(() => {
-          return caches.match(request).then(
-            (cached) => cached || caches.match('/index.html')
-          );
-        })
-    );
-    return;
-  }
-
-  // 静态资源 — cache-first
-  const isCacheFirst = CACHE_FIRST_PATTERNS.some((pattern) =>
-    pattern.test(url.pathname)
-  );
-
-  if (isCacheFirst) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) {
-          // 后台更新缓存
-          fetch(request)
-            .then((response) => {
-              if (response.ok) {
-                const clone = response.clone();
-                caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, clone));
-              }
+    (async function () {
+      // 1) 清空所有 Cache Storage（包括旧版的 shangan-static / shangan-runtime 等）
+      try {
+        if (self.caches && typeof self.caches.keys === 'function') {
+          var keys = await self.caches.keys();
+          await Promise.all(
+            keys.map(function (k) {
+              return self.caches.delete(k);
             })
-            .catch(() => {});
-          return cached;
+          );
         }
-        return fetch(request).then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        });
-      })
-    );
-    return;
-  }
-
-  // 其他请求 — network-first，失败回退缓存
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, clone));
+      } catch (e) {
+        /* 忽略清理异常 */
+      }
+      // 2) 注销自己，确保没有任何 SW 继续控制页面
+      try {
+        if (self.registration && typeof self.registration.unregister === 'function') {
+          await self.registration.unregister();
         }
-        return response;
-      })
-      .catch(() => caches.match(request))
+      } catch (e) {
+        /* 忽略注销异常 */
+      }
+    })()
   );
 });
+
+// 不做任何 fetch 拦截：所有请求直接走网络，避免再出现缓存优先导致的旧资源问题。

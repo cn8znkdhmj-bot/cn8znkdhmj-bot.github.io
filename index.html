@@ -14,7 +14,44 @@
     <meta name="application-name" content="上岸助手" />
     <meta name="description" content="轻量化移动端公职备考管理工具——倒计时、任务、错题、周报一站搞定" />
     <meta name="theme-color" content="#1677ff" />
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
     <title>上岸助手</title>
+    <script>
+      // 兼容旧版残留的 Service Worker / 缓存：清掉后强制走网络加载新版本
+      (function () {
+        try {
+          var hadStaleSW = false;
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              if (regs && regs.length) {
+                hadStaleSW = true;
+                regs.forEach(function (r) {
+                  try {
+                    // 强制浏览器重新拉取 /sw.js（浏览器发起的更新检查会绕过旧 SW 的缓存），
+                    // 新版 sw.js 会在 activate 阶段自行清空缓存并注销自身。
+                    r.update().catch(function () {});
+                  } catch (e) {}
+                  try {
+                    // 双保险：直接注销旧 SW，确保它不再控制页面
+                    r.unregister().catch(function () {});
+                  } catch (e) {}
+                });
+              }
+              if ('caches' in window) {
+                caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); });
+              }
+              // 仅当本次确实清掉了旧 SW 才刷新一次，避免无谓刷新/死循环
+              if (hadStaleSW) {
+                setTimeout(function () { location.reload(); }, 600);
+              }
+            });
+          } else if ('caches' in window) {
+            caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); });
+          }
+        } catch (e) {}
+      })();
+    </script>
     <style>
       #root:empty::before {
         content: "加载中…";
@@ -41,13 +78,13 @@
         line-height: 1.6;
       }
     </style>
-    <script type="module" crossorigin src="/assets/index-DxucL-2U.js"></script>
+    <script type="module" crossorigin src="/assets/index-zK5-M2vo.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-Dvl-lSXY.js">
     <link rel="modulepreload" crossorigin href="/assets/antd-mobile-B1xwsDLv.js">
     <link rel="modulepreload" crossorigin href="/assets/dexie-VLpEpR8K.js">
     <link rel="modulepreload" crossorigin href="/assets/echarts-C5UBbeGS.js">
     <link rel="stylesheet" crossorigin href="/assets/antd-mobile-C4mWCVA6.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-6-XHBjmc.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-C5u9z0eZ.css">
   </head>
   <body>
     <div id="root"></div>
@@ -60,15 +97,6 @@
           el.innerHTML = '应用加载失败：' + (err && err.message ? err.message : msg) + '<br><br>请刷新重试，或清除浏览器缓存后重新打开。';
         }
       };
-    </script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js').catch(function (err) {
-            console.warn('SW registration failed:', err);
-          });
-        });
-      }
     </script>
   </body>
 </html>
