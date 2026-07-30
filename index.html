@@ -77,6 +77,35 @@
         max-width: 320px;
         line-height: 1.6;
       }
+      #watchdog {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #f5f7fa;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: -apple-system, "PingFang SC", sans-serif;
+      }
+      #watchdog .wd-card {
+        background: #fff;
+        border: 1px solid #e3ebff;
+        border-radius: 14px;
+        padding: 22px 20px;
+        max-width: 340px;
+        text-align: center;
+        box-shadow: 0 8px 30px rgba(22,119,255,.12);
+      }
+      #watchdog h3 { margin: 0 0 10px; color: #1677ff; font-size: 17px; }
+      #watchdog p { margin: 8px 0; font-size: 13px; color: #555; line-height: 1.6; }
+      #watchdog .wd-btn {
+        display: inline-block;
+        margin: 10px 0 4px;
+        background: #1677ff; color: #fff; border: none;
+        border-radius: 10px; padding: 11px 18px; font-size: 15px; font-weight: 600;
+      }
+      #watchdog a.wd-apk { display: block; margin-top: 12px; color: #1677ff; font-size: 13px; word-break: break-all; }
     </style>
     <script type="module" crossorigin src="/assets/index-zK5-M2vo.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-Dvl-lSXY.js">
@@ -89,6 +118,18 @@
   <body>
     <div id="root"></div>
     <div id="boot-error"></div>
+
+    <!-- 看门狗：万一页面长时间卡在"加载中…"，显示可一键修复的面板，而不是白屏 -->
+    <div id="watchdog">
+      <div class="wd-card">
+        <h3>页面加载异常</h3>
+        <p>通常是手机里残留的旧缓存 / Service Worker 导致的。点击下方按钮即可强制清理并重新加载：</p>
+        <button class="wd-btn" onclick="window.__forceFix && window.__forceFix()">🧹 强制清理缓存并刷新</button>
+        <p>或：用浏览器「无痕 / 隐身模式」打开本链接，或清除该网站的"存储/缓存"后重试。</p>
+        <a class="wd-apk" href="https://cn8znkdhmj-bot.github.io/shangan.apk">⬇️ 备选：直接下载安卓离线版 App（不会白屏）</a>
+      </div>
+    </div>
+
     <script>
       window.onerror = function (msg, url, line, col, err) {
         var el = document.getElementById('boot-error');
@@ -97,6 +138,37 @@
           el.innerHTML = '应用加载失败：' + (err && err.message ? err.message : msg) + '<br><br>请刷新重试，或清除浏览器缓存后重新打开。';
         }
       };
+      // 一键强制清理：注销所有 SW + 清空 Cache Storage 后刷新
+      window.__forceFix = function () {
+        try {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+            });
+          }
+        } catch (e) {}
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }).then(function () { location.reload(); }).catch(function () { location.reload(); });
+        } else {
+          location.reload();
+        }
+      };
+      // 看门狗：6 秒后若 React 仍未挂载（#root 仍为空），显示修复面板
+      (function () {
+        var root = document.getElementById('root');
+        function check() {
+          var wd = document.getElementById('watchdog');
+          if (root && root.children.length > 0) { if (wd) wd.style.display = 'none'; return; }
+          if (wd) wd.style.display = 'flex';
+        }
+        if (root) {
+          new MutationObserver(function () { if (root.children.length > 0) check(); })
+            .observe(root, { childList: true });
+        }
+        setTimeout(check, 6000);
+      })();
     </script>
   </body>
 </html>
